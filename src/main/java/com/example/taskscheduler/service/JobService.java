@@ -1,71 +1,50 @@
 package com.example.taskscheduler.service;
 
-import com.example.taskscheduler.model.Job;
+import com.example.taskscheduler.config.RabbitMQConfig;
+import com.example.taskscheduler.dto.JobRequest;
+import com.example.taskscheduler.model.JobEntity;
 import com.example.taskscheduler.model.JobStatus;
 import com.example.taskscheduler.repository.JobRepository;
-import lombok.RequiredArgsConstructor;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 import java.util.Optional;
 
 @Service
-@RequiredArgsConstructor
 public class JobService {
 
+    private static final Logger log = LoggerFactory.getLogger(JobService.class);
     private final JobRepository jobRepository;
-    private final com.example.taskscheduler.queue.JobQueue jobQueue;
-    private final org.springframework.scheduling.TaskScheduler taskScheduler;
+    private final RabbitTemplate rabbitTemplate;
 
-    public Job submitJob(String payload, int priority, String type, String idempotencyKey, long delaySeconds) {
-        // 1. Idempotency Check
-        if (idempotencyKey != null && !idempotencyKey.isEmpty()) {
-            Optional<Job> existingJob = jobRepository.findByIdempotencyKey(idempotencyKey);
-            if (existingJob.isPresent()) {
-                return existingJob.get();
-            }
-        }
-
-        Job job = new Job();
-        job.setPayload(payload);
-        job.setPriority(priority);
-        job.setStatus(JobStatus.QUEUED);
-        job.setAttemptCount(0);
-        job.setIdempotencyKey(idempotencyKey);
-
-        try {
-            job.setType(type != null ? com.example.taskscheduler.model.JobType.valueOf(type.toUpperCase())
-                    : com.example.taskscheduler.model.JobType.DEFAULT);
-        } catch (IllegalArgumentException e) {
-            job.setType(com.example.taskscheduler.model.JobType.DEFAULT);
-        }
-
-        Job savedJob = jobRepository.save(job);
-
-        // 2. Scheduled / Delayed Execution
-        if (delaySeconds > 0) {
-            taskScheduler.schedule(() -> {
-                jobQueue.enqueue(savedJob.getId(), priority);
-            }, java.util.Objects.requireNonNull(java.time.Instant.now().plusSeconds(delaySeconds)));
-        } else {
-            // Immediate Execution
-            jobQueue.enqueue(savedJob.getId(), priority);
-        }
-
-        return savedJob;
+    public JobService(JobRepository jobRepository, RabbitTemplate rabbitTemplate) {
+        this.jobRepository = jobRepository;
+        this.rabbitTemplate = rabbitTemplate;
     }
 
-    public Optional<Job> getJob(@org.springframework.lang.NonNull Long id) {
+    public JobEntity submitJob(JobRequest request) {
+        JobEntity job = new JobEntity();
+        job.setTaskType(request.getTaskType());
+        job.setPayload(request.getPayload());
+        job.setStatus(JobStatus.PENDING);
+        job = jobRepository.save(job);
+
+        log.info("Job submitted and saved to DB. ID: {}", job.getId());
+
+        // Send job ID to RabbitMQ queue
+        rabbitTemplate.convertAndSend(RabbitMQConfig.TASK_EXCHANGE, RabbitMQConfig.TASK_ROUTING_KEY, job.getId().toString());
+        log.info("Job ID {} published to queue", job.getId());
+
+        return job;
+    }
+
+    public Optional<JobEntity> getJobStatus(Long id) {
         return jobRepository.findById(id);
     }
 
-    public List<Job> getAllJobs() {
+    public Iterable<JobEntity> getAllJobs() {
         return jobRepository.findAll();
-    }
-
-    public void deleteAllJobs() {
-        jobRepository.deleteAll();
-        jobQueue.clear();
     }
 }

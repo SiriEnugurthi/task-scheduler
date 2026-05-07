@@ -1,105 +1,99 @@
 package com.example.taskscheduler.worker;
 
 import com.example.taskscheduler.config.RabbitMQConfig;
-import com.example.taskscheduler.model.Job;
+import com.example.taskscheduler.model.JobEntity;
 import com.example.taskscheduler.model.JobStatus;
 import com.example.taskscheduler.repository.JobRepository;
-import com.example.taskscheduler.queue.JobQueue;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
-import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
-import java.time.LocalDateTime;
+import com.example.taskscheduler.service.S3Service;
 import java.util.Optional;
-import java.util.Random;
+import java.time.LocalDateTime;
 
-@Slf4j
 @Component
-@RequiredArgsConstructor
 public class JobWorker {
 
+    private static final Logger log = LoggerFactory.getLogger(JobWorker.class);
     private final JobRepository jobRepository;
-    private final java.util.Map<String, com.example.taskscheduler.processor.JobProcessor> processorMap;
-    private final JobQueue jobQueue;
-    private final TaskScheduler taskScheduler;
-    private final org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
-
+    private final S3Service s3Service;
     private static final int MAX_RETRIES = 3;
-    private final Random random = new Random();
 
-    @RabbitListener(queues = { RabbitMQConfig.QUEUE_HIGH, RabbitMQConfig.QUEUE_MEDIUM, RabbitMQConfig.QUEUE_LOW })
-    public void processJob(Long jobId) {
-        log.info("Received Job ID: {}", jobId);
+    public JobWorker(JobRepository jobRepository, S3Service s3Service) {
+        this.jobRepository = jobRepository;
+        this.s3Service = s3Service;
+    }
 
-        Optional<Job> jobOpt = jobRepository.findById(jobId);
+    @RabbitListener(queues = RabbitMQConfig.TASK_QUEUE)
+    public void processTask(String jobIdStr) {
+        Long jobId = Long.parseLong(jobIdStr);
+        log.info("Worker received task with Job ID: {}", jobId);
+
+        Optional<JobEntity> jobOpt = jobRepository.findById(jobId);
         if (jobOpt.isEmpty()) {
-            log.warn("Job not found ID: {}", jobId);
+            log.warn("Job ID {} not found in database.", jobId);
             return;
         }
 
-        Job job = jobOpt.get();
-        job.setStatus(JobStatus.RUNNING);
-        job.setStartedAt(LocalDateTime.now());
-        jobRepository.save(job);
-        messagingTemplate.convertAndSend("/topic/jobs", job);
-
+        JobEntity job = jobOpt.get();
+        
         try {
-            // Select Processor based on JobType
-            com.example.taskscheduler.processor.JobProcessor processor = processorMap.get(job.getType().name());
+            job.setStatus(JobStatus.PROCESSING);
+            jobRepository.save(job);
 
-            if (processor != null) {
-                processor.process(job);
-            } else {
-                // Default handling
-                log.info("Processing Default Job: {} (Priority: {})", job.getId(), job.getPriority());
-                Thread.sleep(2000);
-                job.setResult("Completed default task");
-            }
+            // Simulate actual work
+            simulateWork(job.getTaskType());
 
-            // Simulate random failure ONLY for DEFAULT jobs, to keep demos clean
-            if (job.getType() == com.example.taskscheduler.model.JobType.DEFAULT && random.nextInt(10) < 2) {
-                throw new RuntimeException("Simulated Random Failure");
-            }
+            // --- NEW: Generate Report and Upload to S3 ---
+            String fileName = "job-report-" + jobId + "-" + System.currentTimeMillis() + ".txt";
+            String reportContent = "=== JOB EXECUTION REPORT ===\n" +
+                                   "Job ID: " + jobId + "\n" +
+                                   "Task Type: " + job.getTaskType() + "\n" +
+                                   "Executed At: " + LocalDateTime.now() + "\n" +
+                                   "Status: SUCCESS\n" +
+                                   "Payload: " + job.getPayload() + "\n" +
+                                   "============================\n";
+            
+            log.info("Uploading report to S3 for Job ID: {}", jobId);
+            String s3Url = s3Service.uploadReport(fileName, reportContent);
+            // ---------------------------------------------
 
             job.setStatus(JobStatus.COMPLETED);
-            job.setCompletedAt(LocalDateTime.now());
+            job.setResultMessage("Report available at: " + s3Url);
             jobRepository.save(job);
-            log.info("Job Completed: {}", job.getId());
-            messagingTemplate.convertAndSend("/topic/jobs", job);
+            log.info("Job ID {} completed successfully with S3 report.", jobId);
 
         } catch (Exception e) {
-            log.error("Job Failed: {}", e.getMessage());
-            handleFailure(job, e);
+            log.error("Error processing job ID {}: {}", jobId, e.getMessage());
+            int currentRetries = job.getRetries();
+            
+            if (currentRetries < MAX_RETRIES) {
+                job.setRetries(currentRetries + 1);
+                job.setStatus(JobStatus.PENDING); // keep it pending or process again
+                job.setResultMessage("Failed, will retry. Error: " + e.getMessage());
+                jobRepository.save(job);
+                log.info("Job ID {} marked for retry. Attemp {}/{}", jobId, job.getRetries(), MAX_RETRIES);
+                
+                throw new RuntimeException(e);
+            } else {
+                job.setStatus(JobStatus.FAILED);
+                job.setResultMessage("Max retries reached. Error: " + e.getMessage());
+                jobRepository.save(job);
+                log.error("Job ID {} failed permanently after max retries.", jobId);
+            }
         }
     }
 
-    private void handleFailure(Job job, Exception e) {
-        int attempts = job.getAttemptCount() + 1;
-        job.setAttemptCount(attempts);
-
-        if (attempts <= MAX_RETRIES) {
-            job.setStatus(JobStatus.QUEUED);
-            jobRepository.save(job);
-
-            // Exponential Backoff: 2^attempts * 1000 ms
-            long delay = (long) Math.pow(2, attempts) * 1000;
-            log.info("Retrying Job {} in {} ms (Attempt {})", job.getId(), delay, attempts);
-
-            // Schedule re-submission to internal queue
-            taskScheduler.schedule(() -> {
-                jobQueue.enqueue(job.getId(), job.getPriority());
-            }, java.util.Objects.requireNonNull(Instant.now().plus(java.time.Duration.ofMillis(delay))));
-
-            messagingTemplate.convertAndSend("/topic/jobs", job);
-
-        } else {
-            job.setStatus(JobStatus.FAILED);
-            jobRepository.save(job);
-            log.error("Job {} exceeded max retries. Marked as FAILED.", job.getId());
-            messagingTemplate.convertAndSend("/topic/jobs", job);
+    private void simulateWork(String taskType) throws InterruptedException {
+        // Simulating different processing times based on task type
+        long sleepTime = 2000; 
+        if ("REPORT_GENERATION".equals(taskType)) sleepTime = 5000;
+        else if ("SEND_EMAIL".equals(taskType)) sleepTime = 1000;
+        else if ("ERROR_PRONE".equals(taskType)) {
+             if (Math.random() > 0.5) throw new IllegalStateException("Simulated random failure");
         }
+        Thread.sleep(sleepTime);
     }
 }

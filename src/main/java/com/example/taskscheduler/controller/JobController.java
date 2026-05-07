@@ -1,43 +1,44 @@
 package com.example.taskscheduler.controller;
 
 import com.example.taskscheduler.dto.JobRequest;
-import com.example.taskscheduler.model.Job;
+import com.example.taskscheduler.dto.JobResponse;
+import com.example.taskscheduler.model.JobEntity;
 import com.example.taskscheduler.service.JobService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/jobs")
-@RequiredArgsConstructor
 public class JobController {
 
     private final JobService jobService;
 
-    @PostMapping
-    public ResponseEntity<Job> submitJob(@RequestBody JobRequest request) {
-        Job job = jobService.submitJob(request.getPayload(), request.getPriority(), request.getType(),
-                request.getIdempotencyKey(), request.getDelaySeconds());
-        return ResponseEntity.ok(job);
+    public JobController(JobService jobService) {
+        this.jobService = jobService;
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Job> getJob(@PathVariable @org.springframework.lang.NonNull Long id) {
-        return jobService.getJob(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    @PostMapping
+    public ResponseEntity<JobResponse> submitJob(@RequestBody JobRequest request) {
+        JobEntity savedJob = jobService.submitJob(request);
+        JobResponse response = new JobResponse(savedJob.getId(), savedJob.getStatus(), "Job submitted successfully.");
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping
-    public ResponseEntity<List<Job>> getAllJobs() {
+    public ResponseEntity<Iterable<JobEntity>> getAllJobs() {
         return ResponseEntity.ok(jobService.getAllJobs());
     }
 
-    @DeleteMapping
-    public ResponseEntity<Void> resetSystem() {
-        jobService.deleteAllJobs();
-        return ResponseEntity.noContent().build();
+    @GetMapping("/{id}")
+    public ResponseEntity<JobResponse> getJobStatus(@PathVariable("id") Long id) {
+        Optional<JobEntity> jobOpt = jobService.getJobStatus(id);
+        if (jobOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        JobEntity job = jobOpt.get();
+        JobResponse response = new JobResponse(job.getId(), job.getStatus(), "Details: " + job.getResultMessage());
+        return ResponseEntity.ok(response);
     }
 }

@@ -1,440 +1,368 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
-
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Enterprise Job Scheduler</title>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Using FontAwesome for professional icons -->
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <title>Task Scheduler Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --accent-primary: #38bdf8;
+            --accent-secondary: #818cf8;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --success: #10b981;
+            --pending: #f59e0b;
+            --processing: #6366f1;
+            --failed: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
         body {
-            background-color: #0d1117;
-            font-family: 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+            background: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(129, 140, 248, 0.1) 0%, transparent 40%);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 2rem;
         }
 
         .container {
-            max-width: 1400px;
+            max-width: 1200px;
+            margin: 0 auto;
         }
 
-        /* Enterprise Cards */
-        .card {
-            background: #161b22;
-            border: 1px solid #30363d;
-            border-radius: 6px;
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 3rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(to right, var(--accent-primary), var(--accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .btn-submit {
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 15px rgba(56, 189, 248, 0.3);
+        }
+
+        .btn-submit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(56, 189, 248, 0.4);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 3rem;
         }
 
         .stat-card {
-            border-left: 4px solid #1f6feb;
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 1.5rem;
+            border-radius: 1rem;
+            text-align: center;
         }
 
         .stat-value {
-            font-size: 2em;
-            font-weight: 600;
-            color: #e6edf3;
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
         }
 
         .stat-label {
-            color: #8b949e;
-            font-size: 0.85em;
+            color: var(--text-dim);
+            font-size: 0.875rem;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.05em;
         }
 
-        /* Statuses */
-        .status-badge {
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-weight: 500;
-            font-size: 0.75em;
-            text-transform: uppercase;
+        .job-list {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1.5rem;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
         }
 
-        .status-running {
-            background: rgba(187, 128, 9, 0.15);
-            color: #d29922;
-            border: 1px solid rgba(187, 128, 9, 0.4);
-        }
-
-        .status-completed {
-            background: rgba(35, 134, 54, 0.15);
-            color: #3fb950;
-            border: 1px solid rgba(35, 134, 54, 0.4);
-        }
-
-        .status-failed {
-            background: rgba(218, 54, 51, 0.15);
-            color: #f85149;
-            border: 1px solid rgba(218, 54, 51, 0.4);
-        }
-
-        .status-queued {
-            background: rgba(31, 111, 235, 0.15);
-            color: #58a6ff;
-            border: 1px solid rgba(31, 111, 235, 0.4);
-        }
-
-        /* Table */
-        .table {
-            --bs-table-bg: transparent;
-            color: #c9d1d9;
-            font-size: 0.9em;
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
         }
 
         th {
-            border-bottom: 2px solid #30363d;
-            color: #8b949e;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 1.25rem 1.5rem;
+            color: var(--text-dim);
             font-weight: 600;
+            font-size: 0.875rem;
             text-transform: uppercase;
-            font-size: 0.8em;
         }
 
         td {
-            border-bottom: 1px solid #21262d;
-            vertical-align: middle;
+            padding: 1.25rem 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
         }
 
-        /* Inputs */
-        .form-control,
-        .input-group-text {
-            background-color: #0d1117;
-            border: 1px solid #30363d;
-            color: #c9d1d9;
-            font-size: 0.9em;
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 2rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
         }
 
-        .form-control:focus {
-            background-color: #0d1117;
-            border-color: #1f6feb;
-            color: #c9d1d9;
-            box-shadow: none;
+        .status-completed { background: rgba(16, 185, 129, 0.2); color: var(--success); }
+        .status-pending { background: rgba(245, 158, 11, 0.2); color: var(--pending); }
+        .status-processing { background: rgba(99, 102, 241, 0.2); color: var(--processing); }
+        .status-failed { background: rgba(239, 68, 68, 0.2); color: var(--failed); }
+
+        .form-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
         }
 
-        .btn {
-            font-size: 0.9em;
-            font-weight: 500;
+        .modal-content {
+            background: #1e293b;
+            padding: 2.5rem;
+            border-radius: 1.5rem;
+            width: 100%;
+            max-width: 450px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
         }
 
-        .btn-primary {
-            background-color: #1f6feb;
-            border-color: #1f6feb;
+        .form-group {
+            margin-bottom: 1.5rem;
         }
 
-        .btn-success {
-            background-color: #238636;
-            border-color: #238636;
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: var(--text-dim);
+            font-size: 0.875rem;
         }
 
-        .text-muted-light {
-            color: #8b949e;
+        input, select {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            color: white;
+            outline: none;
+        }
+
+        input:focus { border-color: var(--accent-primary); }
+
+        .modal-actions {
+            display: flex;
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+
+        .btn-cancel {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-dim);
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            cursor: pointer;
+            flex: 1;
+        }
+
+        .btn-submit-modal {
+            background: var(--accent-primary);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            cursor: pointer;
+            flex: 2;
+            font-weight: 600;
+        }
+
+        .refresh-notice {
+            text-align: center;
+            margin-top: 1rem;
+            color: var(--text-dim);
+            font-size: 0.75rem;
         }
     </style>
 </head>
-
 <body>
+    <div class="container">
+        <header>
+            <h1>Distributed Scheduler</h1>
+            <button class="btn-submit" onclick="showModal()">+ Submit New Job</button>
+        </header>
 
-    <div class="container py-4">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <div>
-                <h4 class="fw-bold mb-0 text-white">Enterprise Job Scheduler</h4>
-                <span class="text-muted small">System Status: <span class="text-success">Operational</span></span>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="count-total">0</div>
+                <div class="stat-label">Total Jobs</div>
             </div>
-            <div class="d-flex gap-2">
-                <button class="btn btn-danger btn-sm" onclick="resetSystem()"><i class="fas fa-trash-alt me-1"></i>
-                    Reset System</button>
-                <button class="btn btn-outline-secondary btn-sm" onclick="fetchJobs()"><i
-                        class="fas fa-sync-alt me-1"></i> Refresh Data</button>
+            <div class="stat-card">
+                <div class="stat-value" id="count-completed" style="color: var(--success)">0</div>
+                <div class="stat-label">Completed</div>
             </div>
-        </div>
-
-        <!-- Metrics -->
-        <div class="row g-3 mb-4">
-            <div class="col-md-3">
-                <div class="card stat-card h-100 p-3">
-                    <div class="stat-value" id="stats-total">0</div>
-                    <div class="stat-label">Total Jobs</div>
-                </div>
+            <div class="stat-card">
+                <div class="stat-value" id="count-processing" style="color: var(--processing)">0</div>
+                <div class="stat-label">Processing</div>
             </div>
-            <div class="col-md-3">
-                <div class="card stat-card h-100 p-3" style="border-left-color: #d29922;">
-                    <div class="stat-value" id="stats-running">0</div>
-                    <div class="stat-label">Processing</div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card stat-card h-100 p-3" style="border-left-color: #3fb950;">
-                    <div class="stat-value" id="stats-completed">0</div>
-                    <div class="stat-label">Completed</div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card stat-card h-100 p-3" style="border-left-color: #f85149;">
-                    <div class="stat-value" id="stats-failed">0</div>
-                    <div class="stat-label">Failed</div>
-                </div>
+            <div class="stat-card">
+                <div class="stat-value" id="count-failed" style="color: var(--failed)">0</div>
+                <div class="stat-label">Failed</div>
             </div>
         </div>
 
-        <div class="row g-4">
-            <!-- Job Submission Panel -->
-            <div class="col-lg-4">
-                <h6 class="text-muted-light text-uppercase mb-3">Task Submission</h6>
+        <div class="job-list">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Task Type</th>
+                        <th>Payload</th>
+                        <th>Status</th>
+                        <th>Retries</th>
+                        <th>Message</th>
+                    </tr>
+                </thead>
+                <tbody id="job-table-body">
+                    <!-- Rows injected here -->
+                </tbody>
+            </table>
+        </div>
+        <p class="refresh-notice">Auto-refreshing every 3 seconds</p>
+    </div>
 
-                <!-- Email Service -->
-                <div class="card mb-3">
-                    <div class="card-body">
-                        <h6 class="card-title text-white"><i class="fas fa-envelope me-2 text-muted"></i>Email
-                            Notification</h6>
-                        <p class="text-muted small mb-2">Send transactional emails via the job queue.</p>
-                        <div class="row g-2 mb-2">
-                            <div class="col-8">
-                                <input type="email" id="email-input" class="form-control"
-                                    placeholder="recipient@company.com">
-                            </div>
-                            <div class="col-4">
-                                <input type="number" id="email-delay" class="form-control" placeholder="Delay (s)">
-                            </div>
-                        </div>
-                        <div class="input-group">
-                            <input type="text" id="email-idempotency" class="form-control"
-                                placeholder="Idempotency Key (Optional)">
-                            <button class="btn btn-primary" onclick="submitEmail()">Send</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Page Indexing -->
-                <div class="card mb-3">
-                    <div class="card-body">
-                        <h6 class="card-title text-white"><i class="fas fa-globe me-2 text-muted"></i>Page Indexer</h6>
-                        <p class="text-muted small mb-2">Queue URL for metadata extraction.</p>
-                        <div class="input-group">
-                            <input type="text" id="scrape-url" class="form-control" placeholder="https://">
-                            <button class="btn btn-secondary" onclick="submitScrape()">Queue</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Image Processing -->
-                <div class="card">
-                    <div class="card-body">
-                        <h6 class="card-title text-white"><i class="fas fa-image me-2 text-muted"></i>Image Processor
-                        </h6>
-                        <p class="text-muted small mb-2">Upload assets for background processing.</p>
-                        <div class="input-group">
-                            <input type="file" id="image-upload" class="form-control" accept="image/*">
-                            <button class="btn btn-secondary" onclick="uploadImage()">Upload</button>
-                        </div>
-                    </div>
-                </div>
+    <div class="form-modal" id="modal">
+        <div class="modal-content">
+            <h2 style="margin-bottom: 1.5rem;">New Background Job</h2>
+            <div class="form-group">
+                <label>Task Type</label>
+                <select id="taskType">
+                    <option value="SEND_EMAIL">Email Dispatch</option>
+                    <option value="REPORT_GENERATION">Report Generation</option>
+                    <option value="DATA_CLEANUP">Data Cleanup</option>
+                    <option value="ERROR_PRONE">Error Testing (Risk 50%)</option>
+                </select>
             </div>
-
-            <!-- Job Monitor -->
-            <div class="col-lg-8">
-                <h6 class="text-muted-light text-uppercase mb-3">Live Feed</h6>
-                <div class="card">
-                    <div class="table-responsive">
-                        <table class="table mb-0">
-                            <thead class="bg-dark">
-                                <tr>
-                                    <th class="ps-3">ID</th>
-                                    <th>Service</th>
-                                    <th>Subject / Output</th>
-                                    <th>Priority</th>
-                                    <th>Status</th>
-                                    <th>Retries</th>
-                                    <th>Timestamp</th>
-                                </tr>
-                            </thead>
-                            <tbody id="job-table-body">
-                                <!-- JS Injection -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+            <div class="form-group">
+                <label>Payload (e.g. Email address or ID)</label>
+                <input type="text" id="payload" placeholder="user@example.com">
+            </div>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="hideModal()">Cancel</button>
+                <button class="btn-submit-modal" onclick="submitJob()">Create Task</button>
             </div>
         </div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
     <script>
-        const API_URL = '/api/jobs';
-        const UPLOAD_URL = '/api/uploads';
-        const METRICS_URL = '/api/metrics';
-        let stompClient = null;
-
-        function connectWebSocket() {
-            const socket = new SockJS('/ws');
-            stompClient = Stomp.over(socket);
-            stompClient.debug = null; // Disable debug logs for cleaner console
-
-            stompClient.connect({}, function (frame) {
-                console.log('Connected: ' + frame);
-
-                // Subscribe to Job Updates
-                stompClient.subscribe('/topic/jobs', function (message) {
-                    const job = JSON.parse(message.body);
-                    updateJobInTable(job);
-                    fetchMetrics(); // Refresh metrics on every update
-                });
-            }, function (error) {
-                console.error("WebSocket Error: " + error);
-                setTimeout(connectWebSocket, 5000); // Retry connection
-            });
-        }
-
-        async function fetchMetrics() {
-            try {
-                const res = await fetch(METRICS_URL);
-                if (!res.ok) return;
-
-                const metrics = await res.json();
-
-                document.getElementById('stats-total').innerText = metrics.totalJobs || 0;
-                document.getElementById('stats-running').innerText = metrics.runningJobs || 0;
-                document.getElementById('stats-completed').innerText = metrics.completedJobs || 0;
-                document.getElementById('stats-failed').innerText = metrics.failedJobs || 0;
-
-                // Update Avg Time if you want to display it somewhere
-                // document.getElementById('stats-avg-time').innerText = metrics.avgExecutionTimeMs + 'ms';
-
-            } catch (e) { console.error("Metrics Error", e); }
-        }
-
         async function fetchJobs() {
             try {
-                const res = await fetch(API_URL);
-                const jobs = await res.json();
-
-                const tbody = document.getElementById('job-table-body');
-                tbody.innerHTML = ''; // Clear current list
-
-                // Initial Load
-                jobs.sort((a, b) => b.id - a.id).slice(0, 20).forEach(job => {
-                    const row = createJobRow(job);
-                    tbody.insertAdjacentHTML('beforeend', row);
-                });
-
-                fetchMetrics(); // Initial metrics load
-            } catch (e) { console.error("Connection Error", e); }
+                const response = await fetch('/api/jobs');
+                const jobs = await response.json();
+                renderJobs(jobs);
+            } catch (error) {
+                console.error("Error fetching jobs:", error);
+            }
         }
 
-        function updateJobInTable(job) {
+        function renderJobs(jobs) {
             const tbody = document.getElementById('job-table-body');
-            const existingRow = document.getElementById(`job-row-${job.id}`);
+            tbody.innerHTML = '';
+            
+            let stats = { total: jobs.length, completed: 0, processing: 0, failed: 0 };
 
-            const newRowHtml = createJobRow(job);
+            jobs.sort((a, b) => b.id - a.id).forEach(job => {
+                if (job.status === 'COMPLETED') stats.completed++;
+                if (job.status === 'PROCESSING') stats.processing++;
+                if (job.status === 'FAILED') stats.failed++;
 
-            if (existingRow) {
-                existingRow.outerHTML = newRowHtml;
-                // Add flash effect
-                const updatedRow = document.getElementById(`job-row-${job.id}`);
-                updatedRow.classList.add('table-active');
-                setTimeout(() => updatedRow.classList.remove('table-active'), 500);
-            } else {
-                tbody.insertAdjacentHTML('afterbegin', newRowHtml);
-                // Keep table size manageable
-                if (tbody.children.length > 20) {
-                    tbody.lastElementChild.remove();
-                }
+                    let messageHtml = job.resultMessage || '-';
+                    if (messageHtml.includes('http')) {
+                        const url = messageHtml.substring(messageHtml.indexOf('http'));
+                        messageHtml = `Report generated: <a href="${url}" target="_blank" style="color: var(--accent-primary); text-decoration: underline;">View on S3</a>`;
+                    }
+                    
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td style="font-weight: 600; color: var(--accent-primary)">#${job.id}</td>
+                        <td>${job.taskType}</td>
+                        <td style="color: var(--text-dim); font-size: 0.875rem;">${job.payload}</td>
+                        <td><span class="status-badge status-${job.status.toLowerCase()}">${job.status}</span></td>
+                        <td>${job.retries}</td>
+                        <td style="color: var(--text-dim); font-size: 0.875rem;">${messageHtml}</td>
+                    `;
+                tbody.appendChild(row);
+            });
+
+            document.getElementById('count-total').innerText = stats.total;
+            document.getElementById('count-completed').innerText = stats.completed;
+            document.getElementById('count-processing').innerText = stats.processing;
+            document.getElementById('count-failed').innerText = stats.failed;
+        }
+
+        function showModal() { document.getElementById('modal').style.display = 'flex'; }
+        function hideModal() { document.getElementById('modal').style.display = 'none'; }
+
+        async function submitJob() {
+            const taskType = document.getElementById('taskType').value;
+            const payload = document.getElementById('payload').value;
+
+            try {
+                await fetch('/api/jobs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ taskType, payload })
+                });
+                hideModal();
+                fetchJobs();
+            } catch (error) {
+                alert("Failed to submit job");
             }
         }
 
-        function createJobRow(job) {
-            let statusClass = `status-${job.status.toLowerCase()}`;
-            let resultHtml = `<span class="text-white">${job.payload}</span>`;
-
-            if (job.type === 'IMAGE' && job.result && job.result.startsWith('Processed: ')) {
-                const filename = job.result.replace('Processed: ', '');
-                resultHtml = `<a href="${UPLOAD_URL}/${filename}" target="_blank" class="text-primary text-decoration-none">View Asset <i class="fas fa-external-link-alt ms-1"></i></a>`;
-            } else if (job.result) {
-                resultHtml = `<span class="text-success small"><i class="fas fa-check me-1"></i>${job.result}</span>`;
-            }
-
-            let typeBadge = 'secondary';
-            if (job.type === 'EMAIL') typeBadge = 'primary';
-            if (job.type === 'SCRAPE') typeBadge = 'info text-dark';
-            if (job.type === 'IMAGE') typeBadge = 'warning text-dark';
-
-            return `
-            <tr id="job-row-${job.id}">
-                <td class="ps-3"><span class="text-muted">#${job.id}</span></td>
-                <td><span class="badge bg-${typeBadge}">${job.type || 'DEFAULT'}</span></td>
-                <td class="text-truncate" style="max-width: 250px;">${resultHtml}</td>
-                <td>${getPriorityLabel(job.priority)}</td>
-                <td><span class="status-badge ${statusClass}">${job.status}</span></td>
-                <td>${job.attemptCount > 0 ? job.attemptCount : '<span class="text-muted">-</span>'}</td>
-                <td class="text-muted small">${new Date().toLocaleTimeString()}</td>
-            </tr>
-        `;
-        }
-
-        function getPriorityLabel(p) {
-            if (p >= 3) return '<span class="text-danger">HIGH</span>';
-            if (p == 2) return '<span class="text-warning">MED</span>';
-            return '<span class="text-muted">LOW</span>';
-        }
-
-        // --- Submission Logic ---
-
-        async function submitEmail() {
-            const email = document.getElementById('email-input').value;
-            const delay = document.getElementById('email-delay').value;
-            const idempotency = document.getElementById('email-idempotency').value;
-
-            if (!email) return;
-
-            await postJob({
-                payload: email,
-                priority: 2,
-                type: 'EMAIL',
-                delaySeconds: delay || 0,
-                idempotencyKey: idempotency || null
-            });
-
-            document.getElementById('email-input').value = '';
-            document.getElementById('email-idempotency').value = ''; // Reset key
-        }
-
-        async function postJob(data) {
-            await fetch(API_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
-            // No need to fetchJobs() manually, WebSocket will push the new job!
-        }
-
-        async function submitScrape() {
-            const url = document.getElementById('scrape-url').value;
-            if (!url) return;
-            await postJob({ payload: url, priority: 3, type: 'SCRAPE' });
-            document.getElementById('scrape-url').value = '';
-        }
-
-        async function uploadImage() {
-            const fileInput = document.getElementById('image-upload');
-            if (fileInput.files.length === 0) return;
-
-            const formData = new FormData();
-            formData.append("file", fileInput.files[0]);
-
-            await fetch(UPLOAD_URL, { method: 'POST', body: formData });
-            fileInput.value = '';
-        }
-
-        async function resetSystem() {
-            if (!confirm("Are you sure you want to clear all jobs/history?")) return;
-            await fetch(API_URL, { method: 'DELETE' });
-            fetchJobs(); // Manual refresh needed for delete (or broadcast delete event)
-        }
-
-        // Initialize
-        connectWebSocket();
+        // Initial fetch and set interval
         fetchJobs();
+        setInterval(fetchJobs, 3000);
     </script>
 </body>
-
 </html>

@@ -2,8 +2,7 @@ package com.example.taskscheduler.model;
 
 public enum JobStatus {
     PENDING,
-    QUEUED,
-    RUNNING,
+    PROCESSING,
     COMPLETED,
     FAILED
 }

@@ -1,69 +1,31 @@
 package com.example.taskscheduler.config;
 
-import org.springframework.amqp.core.*;
+import org.springframework.amqp.core.Binding;
+import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.DirectExchange;
+import org.springframework.amqp.core.Queue;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class RabbitMQConfig {
 
-    public static final String EXCHANGE_NAME = "job.exchange";
-    public static final String QUEUE_HIGH = "job.queue.high";
-    public static final String QUEUE_MEDIUM = "job.queue.medium";
-    public static final String QUEUE_LOW = "job.queue.low";
-    public static final String QUEUE_DLQ = "job.queue.dlq";
-
-    // Routing keys
-    public static final String ROUTING_KEY_HIGH = "job.priority.high";
-    public static final String ROUTING_KEY_MEDIUM = "job.priority.medium";
-    public static final String ROUTING_KEY_LOW = "job.priority.low";
+    public static final String TASK_QUEUE = "task.queue";
+    public static final String TASK_EXCHANGE = "task.exchange";
+    public static final String TASK_ROUTING_KEY = "task.routing.key";
 
     @Bean
-    public TopicExchange jobExchange() {
-        return new TopicExchange(EXCHANGE_NAME);
+    public Queue taskQueue() {
+        return new Queue(TASK_QUEUE, true); 
     }
 
     @Bean
-    public Queue dlq() {
-        return QueueBuilder.durable(QUEUE_DLQ).build();
+    public DirectExchange taskExchange() {
+        return new DirectExchange(TASK_EXCHANGE);
     }
 
     @Bean
-    public Queue highPriorityQueue() {
-        return QueueBuilder.durable(QUEUE_HIGH)
-                .withArgument("x-dead-letter-exchange", "")
-                .withArgument("x-dead-letter-routing-key", QUEUE_DLQ)
-                .build();
-    }
-
-    @Bean
-    public Queue mediumPriorityQueue() {
-        return QueueBuilder.durable(QUEUE_MEDIUM)
-                .withArgument("x-dead-letter-exchange", "")
-                .withArgument("x-dead-letter-routing-key", QUEUE_DLQ)
-                .build();
-    }
-
-    @Bean
-    public Queue lowPriorityQueue() {
-        return QueueBuilder.durable(QUEUE_LOW)
-                .withArgument("x-dead-letter-exchange", "")
-                .withArgument("x-dead-letter-routing-key", QUEUE_DLQ)
-                .build();
-    }
-
-    @Bean
-    public Binding bindingHigh(TopicExchange jobExchange, Queue highPriorityQueue) {
-        return BindingBuilder.bind(highPriorityQueue).to(jobExchange).with(ROUTING_KEY_HIGH);
-    }
-
-    @Bean
-    public Binding bindingMedium(TopicExchange jobExchange, Queue mediumPriorityQueue) {
-        return BindingBuilder.bind(mediumPriorityQueue).to(jobExchange).with(ROUTING_KEY_MEDIUM);
-    }
-
-    @Bean
-    public Binding bindingLow(TopicExchange jobExchange, Queue lowPriorityQueue) {
-        return BindingBuilder.bind(lowPriorityQueue).to(jobExchange).with(ROUTING_KEY_LOW);
+    public Binding binding(Queue taskQueue, DirectExchange taskExchange) {
+        return BindingBuilder.bind(taskQueue).to(taskExchange).with(TASK_ROUTING_KEY);
     }
 }

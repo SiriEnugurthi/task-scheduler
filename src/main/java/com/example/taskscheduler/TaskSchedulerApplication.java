@@ -2,25 +2,13 @@ package com.example.taskscheduler;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableAsync;
 
-import jakarta.annotation.PostConstruct;
-import java.util.TimeZone;
-import org.springframework.scheduling.annotation.EnableScheduling;
-
-@EnableScheduling
 @SpringBootApplication
+@EnableAsync
 public class TaskSchedulerApplication {
-
-    @PostConstruct
-    public void init() {
-        // Fix for "invalid value for parameter TimeZone" error with Postgres
-        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
-    }
-
     public static void main(String[] args) {
-        // Fix for "invalid value for parameter TimeZone" error with Postgres
-        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"));
         SpringApplication.run(TaskSchedulerApplication.class, args);
     }
-
 }
